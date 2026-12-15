@@ -12,7 +12,6 @@ import pandas as pd
 import requests
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
-from streamlit_autorefresh import st_autorefresh
 
 # 1. 頁面基本設定（全域只能呼叫一次）
 st.set_page_config(
@@ -1246,12 +1245,102 @@ st.sidebar.caption(
     f"{'每 5 秒自動更新' if auto_refresh_enabled else '手動更新'}"
 )
 
-if (
-    selected_time_range == "即時（最近 5 分鐘）"
-    and not st.session_state.get("internet_speed_test_running", False)
-    and auto_refresh_enabled
-):
-  st_autorefresh(interval=5000, key="server_monitor_refresh")
+@st.fragment(run_every=5 if auto_refresh_enabled else None)
+def render_live_status():
+  try:
+    live_df = load_data(datetime.now() - timedelta(minutes=5))
+  except Exception as e:
+    st.error(f"無法重新整理即時資料：{e}")
+    return
+
+  if live_df.empty:
+    st.info("最近 5 分鐘內沒有監控資料。")
+    return
+
+  live_latest_df = (
+      live_df.drop_duplicates(subset=["server_id"], keep="first")
+      .sort_values("server_id")
+  )
+  st.subheader("📌 各伺服器最新狀態")
+  st.caption(
+      f"綠色低於留意門檻；黃色留意、紅色警報。CPU "
+      f"{CPU_WARNING_THRESHOLD:g}% / {CPU_ALERT_THRESHOLD:g}%；記憶體 "
+      f"{RAM_WARNING_THRESHOLD:g}% / {RAM_ALERT_THRESHOLD:g}%；網路 "
+      f"{NETWORK_WARNING_THRESHOLD:g} / {NETWORK_ALERT_THRESHOLD:g} Mbps"
+      "（模擬值，上限 500 Mbps）"
+  )
+  alert_messages = []
+  warning_messages = []
+  for row in live_latest_df.itertuples():
+    cpu_value = float(row.cpu_usage)
+    ram_value = float(row.ram_usage)
+    bandwidth_value = float(row.network_bandwidth)
+    exceeded_metrics = []
+    warning_metrics = []
+    if cpu_value >= CPU_ALERT_THRESHOLD:
+      exceeded_metrics.append(f"CPU {cpu_value:.1f}%")
+    elif cpu_value >= CPU_WARNING_THRESHOLD:
+      warning_metrics.append(f"CPU {cpu_value:.1f}%")
+    if ram_value >= RAM_ALERT_THRESHOLD:
+      exceeded_metrics.append(f"記憶體 {ram_value:.1f}%")
+    elif ram_value >= RAM_WARNING_THRESHOLD:
+      warning_metrics.append(f"記憶體 {ram_value:.1f}%")
+    if bandwidth_value >= NETWORK_ALERT_THRESHOLD:
+      exceeded_metrics.append(f"網路 {bandwidth_value:.1f} Mbps")
+    elif bandwidth_value >= NETWORK_WARNING_THRESHOLD:
+      warning_metrics.append(f"網路 {bandwidth_value:.1f} Mbps")
+    if exceeded_metrics:
+      alert_messages.append(f"{row.server_id}（{'、'.join(exceeded_metrics)}）")
+    if warning_metrics:
+      warning_messages.append(f"{row.server_id}（{'、'.join(warning_metrics)}）")
+
+  if alert_messages:
+    st.error("🚨 紅色警報：" + "；".join(alert_messages))
+  if warning_messages:
+    st.warning("🟡 資源偏高，請留意：" + "；".join(warning_messages))
+
+  cols = st.columns(len(live_latest_df))
+  for i, row in enumerate(live_latest_df.itertuples()):
+    with cols[i]:
+      cpu_value = float(row.cpu_usage)
+      ram_value = float(row.ram_usage)
+      bandwidth_value = float(row.network_bandwidth)
+      cpu_status = metric_status(
+          cpu_value, CPU_WARNING_THRESHOLD, CPU_ALERT_THRESHOLD
+      )
+      ram_status = metric_status(
+          ram_value, RAM_WARNING_THRESHOLD, RAM_ALERT_THRESHOLD
+      )
+      network_status = metric_status(
+          bandwidth_value,
+          NETWORK_WARNING_THRESHOLD,
+          NETWORK_ALERT_THRESHOLD,
+      )
+      server_name = escape(str(row.server_id))
+      st.markdown(
+          f"""
+          <div class="server-card">
+              <div class="server-card-title">{server_name}</div>
+              <div class="server-reading">
+                  <span>CPU 使用率</span>
+                  <strong class="{cpu_status}">{cpu_value:.1f}%</strong>
+              </div>
+              <div class="server-reading">
+                  <span>記憶體使用率</span>
+                  <strong class="{ram_status}">{ram_value:.1f}%</strong>
+              </div>
+              <div class="server-reading">
+                  <span>網路頻寬（模擬）</span>
+                  <strong class="{network_status}">{bandwidth_value:.1f} Mbps</strong>
+              </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+  st.caption(
+      f"即時資料更新時間：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}・"
+      "每 5 秒自動更新"
+  )
 
 (
     overview_tab,
@@ -1320,44 +1409,7 @@ with overview_tab:
       st.warning("🟡 資源偏高，請留意：" + "；".join(warning_messages))
 
     if selected_time_range == "即時（最近 5 分鐘）":
-      cols = st.columns(len(latest_df))
-      for i, row in enumerate(latest_df.itertuples()):
-        with cols[i]:
-          cpu_value = float(row.cpu_usage)
-          ram_value = float(row.ram_usage)
-          bandwidth_value = float(row.network_bandwidth)
-          cpu_status = metric_status(
-              cpu_value, CPU_WARNING_THRESHOLD, CPU_ALERT_THRESHOLD
-          )
-          ram_status = metric_status(
-              ram_value, RAM_WARNING_THRESHOLD, RAM_ALERT_THRESHOLD
-          )
-          network_status = metric_status(
-              bandwidth_value,
-              NETWORK_WARNING_THRESHOLD,
-              NETWORK_ALERT_THRESHOLD,
-          )
-          server_name = escape(str(row.server_id))
-          st.markdown(
-              f"""
-              <div class="server-card">
-                  <div class="server-card-title">{server_name}</div>
-                  <div class="server-reading">
-                      <span>CPU 使用率</span>
-                      <strong class="{cpu_status}">{cpu_value:.1f}%</strong>
-                  </div>
-                  <div class="server-reading">
-                      <span>記憶體使用率</span>
-                      <strong class="{ram_status}">{ram_value:.1f}%</strong>
-                  </div>
-                  <div class="server-reading">
-                      <span>網路頻寬（模擬）</span>
-                      <strong class="{network_status}">{bandwidth_value:.1f} Mbps</strong>
-                  </div>
-              </div>
-              """,
-              unsafe_allow_html=True,
-          )
+      render_live_status()
     else:
       range_start_label = (
           start_time.strftime("%Y-%m-%d %H:%M:%S")
