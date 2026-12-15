@@ -1275,10 +1275,15 @@ st.sidebar.caption(
     f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
 )
 
-@st.fragment
+if (
+    selected_time_range == "即時（最近 5 分鐘）"
+    and not st.session_state.get("internet_speed_test_running", False)
+    and auto_refresh_enabled
+):
+  st_autorefresh(interval=5000, key="live_status_refresh")
+
+
 def render_live_status():
-  if auto_refresh_enabled:
-    st_autorefresh(interval=5000, key="live_status_refresh")
   try:
     write_live_samples()
     live_df = load_data(datetime.now() - timedelta(minutes=5))
