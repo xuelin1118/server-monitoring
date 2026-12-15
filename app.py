@@ -1364,7 +1364,9 @@ with overview_tab:
   if history_error:
     st.warning(f"警報歷史無法保存或讀取，請確認 MySQL 權限：{history_error}")
 
-  if df.empty:
+  if selected_time_range == "即時（最近 5 分鐘）":
+    render_live_status()
+  elif df.empty:
     st.info("所選時間範圍內沒有監控資料。")
   else:
     st.subheader("📌 各伺服器最新狀態")
