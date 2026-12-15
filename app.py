@@ -488,6 +488,10 @@ def get_db_connection():
       "user": os.getenv("MYSQL_USER") or secret_config.get("user"),
       "password": os.getenv("MYSQL_PASSWORD") or secret_config.get("password"),
       "database": os.getenv("MYSQL_DATABASE") or secret_config.get("database"),
+      "connection_timeout": int(
+          os.getenv("MYSQL_CONNECTION_TIMEOUT")
+          or secret_config.get("connection_timeout", 10)
+      ),
   }
   ssl_required = (
       os.getenv("MYSQL_SSL_REQUIRED", "").lower() in {"1", "true", "yes"}
