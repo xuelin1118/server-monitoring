@@ -1448,97 +1448,94 @@ with overview_tab:
     if warning_messages:
       st.warning("🟡 資源偏高，請留意：" + "；".join(warning_messages))
 
-    if selected_time_range == "即時（最近 5 分鐘）":
-      render_live_status()
-    else:
-      range_start_label = (
-          start_time.strftime("%Y-%m-%d %H:%M:%S")
-          if start_time
-          else "最早資料"
+    range_start_label = (
+        start_time.strftime("%Y-%m-%d %H:%M:%S")
+        if start_time
+        else "最早資料"
+    )
+    st.caption(
+        f"目前顯示：{selected_time_range}｜"
+        f"{range_start_label} ～ {range_end.strftime('%Y-%m-%d %H:%M:%S')}｜"
+        f"共 {len(df):,} 筆資料"
+    )
+    history_summary = build_history_summary(df)
+    alert_event_count = (
+        load_alert_event_count(start_time) if not history_error else None
+    )
+    kpi_columns = st.columns(4)
+    kpi_columns[0].metric(
+        "整體正常比例", f"{history_summary['normal_ratio']:.1f}%"
+    )
+    kpi_columns[1].metric("黃色留意筆數", f"{history_summary['warning_count']:,}")
+    kpi_columns[2].metric(
+        "紅色警報事件",
+        f"{alert_event_count:,}" if alert_event_count is not None else "無法讀取",
+    )
+    kpi_columns[3].metric("資料筆數", f"{len(df):,}")
+    st.caption("各伺服器平均值、峰值與異常次數")
+    st.dataframe(
+        history_summary["server_summary"],
+        use_container_width=True,
+        hide_index=True,
+    )
+    if selected_time_range == "全部歷史":
+      status_list = df[
+          [
+              "server_id",
+              "timestamp",
+              "cpu_usage",
+              "ram_usage",
+              "network_bandwidth",
+          ]
+      ].copy()
+      status_list = status_list.head(100)
+      status_list["timestamp"] = pd.to_datetime(
+          status_list["timestamp"], errors="coerce"
+      ).dt.strftime("%Y-%m-%d %H:%M:%S")
+      status_list["CPU 狀態"] = status_list["cpu_usage"].map(
+          lambda value: (
+              "警報"
+              if value >= CPU_ALERT_THRESHOLD
+              else "留意"
+              if value >= CPU_WARNING_THRESHOLD
+              else "正常"
+          )
       )
-      st.caption(
-          f"目前顯示：{selected_time_range}｜"
-          f"{range_start_label} ～ {range_end.strftime('%Y-%m-%d %H:%M:%S')}｜"
-          f"共 {len(df):,} 筆資料"
+      status_list["記憶體狀態"] = status_list["ram_usage"].map(
+          lambda value: (
+              "警報"
+              if value >= RAM_ALERT_THRESHOLD
+              else "留意"
+              if value >= RAM_WARNING_THRESHOLD
+              else "正常"
+          )
       )
-      history_summary = build_history_summary(df)
-      alert_event_count = (
-          load_alert_event_count(start_time) if not history_error else None
+      status_list["網路狀態"] = status_list["network_bandwidth"].map(
+          lambda value: (
+              "警報"
+              if value >= NETWORK_ALERT_THRESHOLD
+              else "留意"
+              if value >= NETWORK_WARNING_THRESHOLD
+              else "正常"
+          )
       )
-      kpi_columns = st.columns(4)
-      kpi_columns[0].metric(
-          "整體正常比例", f"{history_summary['normal_ratio']:.1f}%"
+      status_list = status_list.rename(
+          columns={
+              "server_id": "伺服器",
+              "timestamp": "資料時間",
+              "cpu_usage": "CPU 使用率 (%)",
+              "ram_usage": "記憶體使用率 (%)",
+              "network_bandwidth": "網路頻寬 (Mbps)",
+          }
       )
-      kpi_columns[1].metric("黃色留意筆數", f"{history_summary['warning_count']:,}")
-      kpi_columns[2].metric(
-          "紅色警報事件",
-          f"{alert_event_count:,}" if alert_event_count is not None else "無法讀取",
-      )
-      kpi_columns[3].metric("資料筆數", f"{len(df):,}")
-      st.caption("各伺服器平均值、峰值與異常次數")
       st.dataframe(
-          history_summary["server_summary"],
+          status_list,
           use_container_width=True,
           hide_index=True,
       )
-      if selected_time_range == "全部歷史":
-        status_list = df[
-            [
-                "server_id",
-                "timestamp",
-                "cpu_usage",
-                "ram_usage",
-                "network_bandwidth",
-            ]
-        ].copy()
-        status_list = status_list.head(100)
-        status_list["timestamp"] = pd.to_datetime(
-            status_list["timestamp"], errors="coerce"
-        ).dt.strftime("%Y-%m-%d %H:%M:%S")
-        status_list["CPU 狀態"] = status_list["cpu_usage"].map(
-            lambda value: (
-                "警報"
-                if value >= CPU_ALERT_THRESHOLD
-                else "留意"
-                if value >= CPU_WARNING_THRESHOLD
-                else "正常"
-            )
-        )
-        status_list["記憶體狀態"] = status_list["ram_usage"].map(
-            lambda value: (
-                "警報"
-                if value >= RAM_ALERT_THRESHOLD
-                else "留意"
-                if value >= RAM_WARNING_THRESHOLD
-                else "正常"
-            )
-        )
-        status_list["網路狀態"] = status_list["network_bandwidth"].map(
-            lambda value: (
-                "警報"
-                if value >= NETWORK_ALERT_THRESHOLD
-                else "留意"
-                if value >= NETWORK_WARNING_THRESHOLD
-                else "正常"
-            )
-        )
-        status_list = status_list.rename(
-            columns={
-                "server_id": "伺服器",
-                "timestamp": "資料時間",
-                "cpu_usage": "CPU 使用率 (%)",
-                "ram_usage": "記憶體使用率 (%)",
-                "network_bandwidth": "網路頻寬 (Mbps)",
-            }
-        )
-        st.dataframe(
-            status_list,
-            use_container_width=True,
-            hide_index=True,
-        )
-        st.caption(
-            "全部歷史列表僅顯示最新 100 筆；完整資料請至「原始資料」分頁查看。"
-        )
+      st.caption(
+          "全部歷史列表僅顯示最新 100 筆；完整資料請至「原始資料」分頁查看。"
+      )
 
 with forecast_tab:
   st.subheader("🔮 負載趨勢預估")
