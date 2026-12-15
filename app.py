@@ -489,6 +489,17 @@ def get_db_connection():
       "password": os.getenv("MYSQL_PASSWORD") or secret_config.get("password"),
       "database": os.getenv("MYSQL_DATABASE") or secret_config.get("database"),
   }
+  ssl_required = (
+      os.getenv("MYSQL_SSL_REQUIRED", "").lower() in {"1", "true", "yes"}
+      or bool(secret_config.get("ssl_required", False))
+  )
+  if ssl_required:
+    config.update(
+        {
+            "ssl_disabled": False,
+            "use_pure": True,
+        }
+    )
   missing_settings = [
       name for name, value in config.items() if value is None or value == ""
   ]
