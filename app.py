@@ -1288,8 +1288,7 @@ if (
         }, 5000);
       </script>
       """,
-      height=0,
-      width=0,
+      height=1,
   )
 
 
