@@ -1234,7 +1234,8 @@ latest_data_label = (
 st.sidebar.caption(f"此範圍最新資料時間：{latest_data_label}")
 st.sidebar.caption(
     f"畫面更新時間：{datetime.now().strftime('%H:%M:%S')}・"
-    f"目前範圍共 {len(df):,} 筆資料・每 5 秒自動更新"
+    f"目前範圍共 {len(df):,} 筆資料・"
+    f"{'每 5 秒自動更新' if auto_refresh_enabled else '手動更新'}"
 )
 
 (
