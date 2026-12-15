@@ -497,6 +497,7 @@ def get_db_connection():
       os.getenv("MYSQL_SSL_REQUIRED", "").lower() in {"1", "true", "yes"}
       or bool(secret_config.get("ssl_required", False))
   )
+  ssl_ca = os.getenv("MYSQL_SSL_CA") or secret_config.get("ssl_ca")
   if ssl_required:
     config.update(
         {
@@ -504,6 +505,13 @@ def get_db_connection():
             "use_pure": True,
         }
     )
+    if ssl_ca:
+      config.update(
+          {
+              "ssl_ca": ssl_ca,
+              "ssl_verify_cert": True,
+          }
+      )
   missing_settings = [
       name for name, value in config.items() if value is None or value == ""
   ]
