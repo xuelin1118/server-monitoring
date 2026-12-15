@@ -1104,6 +1104,7 @@ start_time = range_end - selected_delta if selected_delta else None
 if (
     selected_time_range == "即時（最近 5 分鐘）"
     and not st.session_state.get("internet_speed_test_running", False)
+    and os.getenv("AUTO_REFRESH_ENABLED", "true").lower() in {"1", "true", "yes"}
 ):
   st_autorefresh(interval=5000, key="server_monitor_refresh")
 
