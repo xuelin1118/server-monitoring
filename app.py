@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
+from streamlit_autorefresh import st_autorefresh
 
 # 1. 頁面基本設定（全域只能呼叫一次）
 st.set_page_config(
@@ -1274,8 +1275,10 @@ st.sidebar.caption(
     f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
 )
 
-@st.fragment(run_every=5 if auto_refresh_enabled else None)
+@st.fragment
 def render_live_status():
+  if auto_refresh_enabled:
+    st_autorefresh(interval=5000, key="live_status_refresh")
   try:
     write_live_samples()
     live_df = load_data(datetime.now() - timedelta(minutes=5))

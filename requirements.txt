@@ -3,4 +3,5 @@ mysql-connector-python
 numpy
 pandas
 requests
+streamlit-autorefresh
 openpyxl
