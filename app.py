@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit.errors import StreamlitSecretNotFoundError
-from streamlit_autorefresh import st_autorefresh
 
 # 1. 頁面基本設定（全域只能呼叫一次）
 st.set_page_config(
@@ -1280,7 +1280,17 @@ if (
     and not st.session_state.get("internet_speed_test_running", False)
     and auto_refresh_enabled
 ):
-  st_autorefresh(interval=5000, key="live_status_refresh")
+  components.html(
+      """
+      <script>
+        setTimeout(function () {
+          window.parent.location.reload();
+        }, 5000);
+      </script>
+      """,
+      height=0,
+      width=0,
+  )
 
 
 def render_live_status():
