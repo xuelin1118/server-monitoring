@@ -44,6 +44,19 @@ def queue_internet_speed_test():
   st.session_state["internet_speed_test_running"] = True
 
 
+def config_boolean(value, default=False):
+  if isinstance(value, bool):
+    return value
+  if value is None:
+    return default
+  normalized = str(value).strip().lower()
+  if normalized in {"1", "true", "yes", "on"}:
+    return True
+  if normalized in {"0", "false", "no", "off"}:
+    return False
+  return default
+
+
 # 2. 載入 CSS 樣式
 st.markdown(
     """
@@ -1113,9 +1126,11 @@ try:
   app_config = st.secrets.get("app", {})
 except StreamlitSecretNotFoundError:
   app_config = {}
-auto_refresh_enabled = (
-    os.getenv("AUTO_REFRESH_ENABLED", "").lower() in {"1", "true", "yes"}
-    or bool(app_config.get("auto_refresh_enabled", True))
+auto_refresh_enabled = config_boolean(
+    os.getenv("AUTO_REFRESH_ENABLED")
+    if os.getenv("AUTO_REFRESH_ENABLED") is not None
+    else app_config.get("auto_refresh_enabled", True),
+    default=True,
 )
 
 if (
