@@ -1133,13 +1133,6 @@ auto_refresh_enabled = config_boolean(
     default=True,
 )
 
-if (
-    selected_time_range == "即時（最近 5 分鐘）"
-    and not st.session_state.get("internet_speed_test_running", False)
-    and auto_refresh_enabled
-):
-  st_autorefresh(interval=5000, key="server_monitor_refresh")
-
 if st.sidebar.button("立即重新整理", use_container_width=True):
   st.rerun()
 
@@ -1252,6 +1245,13 @@ st.sidebar.caption(
     f"目前範圍共 {len(df):,} 筆資料・"
     f"{'每 5 秒自動更新' if auto_refresh_enabled else '手動更新'}"
 )
+
+if (
+    selected_time_range == "即時（最近 5 分鐘）"
+    and not st.session_state.get("internet_speed_test_running", False)
+    and auto_refresh_enabled
+):
+  st_autorefresh(interval=5000, key="server_monitor_refresh")
 
 (
     overview_tab,
