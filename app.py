@@ -1101,10 +1101,19 @@ selected_delta = time_ranges[selected_time_range]
 range_end = datetime.now().replace(microsecond=0)
 start_time = range_end - selected_delta if selected_delta else None
 
+try:
+  app_config = st.secrets.get("app", {})
+except StreamlitSecretNotFoundError:
+  app_config = {}
+auto_refresh_enabled = (
+    os.getenv("AUTO_REFRESH_ENABLED", "").lower() in {"1", "true", "yes"}
+    or bool(app_config.get("auto_refresh_enabled", True))
+)
+
 if (
     selected_time_range == "即時（最近 5 分鐘）"
     and not st.session_state.get("internet_speed_test_running", False)
-    and os.getenv("AUTO_REFRESH_ENABLED", "true").lower() in {"1", "true", "yes"}
+    and auto_refresh_enabled
 ):
   st_autorefresh(interval=5000, key="server_monitor_refresh")
 
