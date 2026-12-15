@@ -1268,11 +1268,14 @@ latest_data_label = (
     if pd.notna(latest_data_time)
     else "無資料"
 )
-st.sidebar.caption(f"此範圍最新資料時間：{latest_data_label}")
-st.sidebar.caption(
-    f"目前範圍共 {len(df):,} 筆資料・"
-    f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
-)
+sidebar_status_placeholder = st.sidebar.empty()
+if selected_time_range != "即時（最近 5 分鐘）":
+  with sidebar_status_placeholder.container():
+    st.caption(f"此範圍最新資料時間：{latest_data_label}")
+    st.caption(
+        f"目前範圍共 {len(df):,} 筆資料・"
+        f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
+    )
 
 def render_live_status_snapshot(write_samples=False):
   try:
@@ -1286,6 +1289,21 @@ def render_live_status_snapshot(write_samples=False):
   if live_df.empty:
     st.info("最近 5 分鐘內沒有監控資料。")
     return
+
+  live_latest_data_time = pd.to_datetime(
+      live_df["timestamp"], errors="coerce"
+  ).max()
+  live_latest_data_label = (
+      live_latest_data_time.strftime("%Y-%m-%d %H:%M:%S")
+      if pd.notna(live_latest_data_time)
+      else "無資料"
+  )
+  with sidebar_status_placeholder.container():
+    st.caption(f"此範圍最新資料時間：{live_latest_data_label}")
+    st.caption(
+        f"目前範圍共 {len(live_df):,} 筆資料・"
+        f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
+    )
 
   live_latest_df = (
       live_df.drop_duplicates(subset=["server_id"], keep="first")
