@@ -3,6 +3,7 @@ from html import escape
 import hmac
 from io import BytesIO
 import os
+import random
 import statistics
 import time
 
@@ -606,6 +607,35 @@ def load_data(start_time):
   try:
     return pd.read_sql(query, conn, params=params)
   finally:
+    conn.close()
+
+
+def write_live_samples():
+  conn = get_db_connection()
+  cursor = conn.cursor()
+  timestamp = datetime.now().replace(microsecond=0)
+  records = [
+      (
+          timestamp,
+          server_id,
+          round(random.uniform(10.0, 90.0), 2),
+          round(random.uniform(30.0, 85.0), 2),
+          round(random.uniform(50.0, 500.0), 2),
+      )
+      for server_id in RACK_ASSIGNMENTS
+  ]
+  try:
+    cursor.executemany(
+        """
+        INSERT INTO server_metrics
+            (`timestamp`, server_id, cpu_usage, ram_usage, network_bandwidth)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        records,
+    )
+    conn.commit()
+  finally:
+    cursor.close()
     conn.close()
 
 
@@ -1244,8 +1274,10 @@ st.sidebar.caption(
     f"{'即時資料每 5 秒更新' if auto_refresh_enabled else '手動更新'}"
 )
 
-def render_live_status_snapshot():
+def render_live_status_snapshot(write_samples=False):
   try:
+    if write_samples:
+      write_live_samples()
     live_df = load_data(datetime.now() - timedelta(minutes=5))
   except Exception as e:
     st.error(f"無法重新整理即時資料：{e}")
@@ -1349,7 +1381,7 @@ def render_live_status():
   live_status_placeholder = st.empty()
   while True:
     with live_status_placeholder.container():
-      render_live_status_snapshot()
+      render_live_status_snapshot(write_samples=True)
     time.sleep(5)
 
 
