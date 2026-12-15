@@ -3,7 +3,7 @@ from html import escape
 import hmac
 from io import BytesIO
 import os
-import random
+
 import statistics
 import time
 
@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
+
 from streamlit.errors import StreamlitSecretNotFoundError
 
 # 1. 頁面基本設定（全域只能呼叫一次）
@@ -1292,9 +1292,9 @@ if (
   )
 
 
-def render_live_status():
+def render_live_status_snapshot():
   try:
-    write_live_samples()
+
     live_df = load_data(datetime.now() - timedelta(minutes=5))
   except Exception as e:
     st.error(f"無法重新整理即時資料：{e}")
@@ -1389,8 +1389,7 @@ def render_live_status():
       "每 5 秒自動更新"
   )
 
-(
-    overview_tab,
+def render_live_status():   if not auto_refresh_enabled:     render_live_status_snapshot()     return    live_status_placeholder = st.empty()   while True:     with live_status_placeholder.container():       render_live_status_snapshot()     time.sleep(5)   (     overview_tab,
     forecast_tab,
     rack_tab,
     alert_tab,
